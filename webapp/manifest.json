@@ -1,0 +1,88 @@
+{
+  "_version": "1.60.0",
+  "sap.app": {
+    "id": "tiffextraction",
+    "type": "application",
+    "i18n": {
+      "bundleUrl": "i18n/i18n.properties",
+      "supportedLocales": [""],
+      "fallbackLocale": ""
+    },
+    "applicationVersion": {
+      "version": "1.0.0"
+    },
+    "title": "{{appTitle}}",
+    "description": "{{appDescription}}"
+  },
+  "sap.ui": {
+    "technology": "UI5",
+    "deviceTypes": {
+      "desktop": true,
+      "tablet": true,
+      "phone": true
+    }
+  },
+  "sap.ui5": {
+    "flexEnabled": false,
+    "dependencies": {
+      "minUI5Version": "1.120.0",
+      "libs": {
+        "sap.m": {},
+        "sap.ui.core": {}
+      }
+    },
+    "contentDensities": {
+      "compact": true,
+      "cozy": true
+    },
+    "models": {
+      "i18n": {
+        "type": "sap.ui.model.resource.ResourceModel",
+        "settings": {
+          "bundleName": "tiffextraction.i18n.i18n",
+          "supportedLocales": [""],
+          "fallbackLocale": ""
+        }
+      }
+    },
+    "resources": {
+      "css": [
+        {
+          "uri": "css/style.css"
+        }
+      ]
+    },
+    "routing": {
+      "config": {
+        "routerClass": "sap.m.routing.Router",
+        "controlAggregation": "pages",
+        "controlId": "app",
+        "transition": "slide",
+        "type": "View",
+        "viewType": "XML",
+        "path": "tiffextraction.view",
+        "async": true,
+        "viewPath": "tiffextraction.view"
+      },
+      "routes": [
+        {
+          "name": "RouteInvoices",
+          "pattern": ":?query:",
+          "target": ["TargetInvoices"]
+        }
+      ],
+      "targets": {
+        "TargetInvoices": {
+          "id": "Invoices",
+          "name": "Invoices"
+        }
+      }
+    },
+    "rootView": {
+      "viewName": "tiffextraction.view.App",
+      "type": "XML",
+      "id": "App",
+      "async": true
+    }
+  }
+}

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.scp/
+.env
+Makefile*.mta
+mta_archives
+mta-*
+resources
+archive.zip
+.*_mta_build_tmp
+# Python backend
+.venv/
+__pycache__/
+*.pyc
+backend/invoices.db
+backend/*.db-journal

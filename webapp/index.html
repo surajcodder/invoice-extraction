@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice Reconciliation</title>
+    <style>
+        html, body, body > div, #container, #container-uiarea {
+            height: 100%;
+        }
+    </style>
+    <!-- Standalone OpenUI5 from the public CDN (no SAP launchpad / ushell). Version pinned on purpose. -->
+    <script
+        id="sap-ui-bootstrap"
+        src="https://sdk.openui5.org/1.154.0/resources/sap-ui-core.js"
+        data-sap-ui-theme="sap_horizon"
+        data-sap-ui-resource-roots='{
+            "tiffextraction": "./"
+        }'
+        data-sap-ui-on-init="module:sap/ui/core/ComponentSupport"
+        data-sap-ui-compat-version="edge"
+        data-sap-ui-async="true"
+    ></script>
+</head>
+<body class="sapUiBody sapUiSizeCompact" id="content">
+    <div
+        data-sap-ui-component
+        data-name="tiffextraction"
+        data-id="container"
+        data-settings='{"id" : "tiffextraction"}'
+        data-handle-validation="true"
+    ></div>
+</body>
+</html>

@@ -1,0 +1,12 @@
+.invoicePreview {
+    display: block;
+    max-width: 100%;
+    border: 1px solid #c9d0d6;
+    background: #fff;
+}
+
+/* Edit the SAP action JSON in a monospace font */
+.invJson .sapMTextAreaInner {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+}

@@ -1,0 +1,90 @@
+<mvc:View controllerName="tiffextraction.controller.Tiff"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns:u="sap.ui.unified"
+    xmlns="sap.m"
+    displayBlock="true">
+    <Page id="tiffPage" title="{i18n>tiffTitle}" busy="{tiff>/busy}" busyIndicatorDelay="0">
+        <content>
+            <VBox class="sapUiSmallMargin" renderType="Bare">
+                <HBox alignItems="Center" wrap="Wrap">
+                    <u:FileUploader id="fileUploader" change="onFileChange"
+                        buttonText="{i18n>browseText}" buttonOnly="true"/>
+                    <Text text="{tiff>/fileName}" class="sapUiSmallMarginBegin"/>
+                </HBox>
+                <MessageStrip text="{tiff>/error}" type="Error" showIcon="true"
+                    visible="{= !!${tiff>/error}}" class="sapUiSmallMarginTop"/>
+                <Text text="{tiff>/status}" visible="{= !!${tiff>/status}}" class="sapUiSmallMarginTop"/>
+
+                <Table id="resultTable" items="{tiff>/rows}" class="sapUiSmallMarginTop"
+                    visible="{= !!${tiff>/fileName}}" growing="true" growingThreshold="50"
+                    noDataText="No PO numbers found" inset="false">
+                    <headerToolbar>
+                        <OverflowToolbar>
+                            <Title text="Extracted from invoice {tiff>/invoiceNumber} ({= ${tiff>/rows}.length} line(s))"/>
+                        </OverflowToolbar>
+                    </headerToolbar>
+                    <columns>
+                        <Column width="5rem"><Text text="Page"/></Column>
+                        <Column><Text text="PO Number"/></Column>
+                        <Column><Text text="Material"/></Column>
+                        <Column hAlign="End"><Text text="Amount"/></Column>
+                    </columns>
+                    <items>
+                        <ColumnListItem>
+                            <Text text="{tiff>page}"/>
+                            <ObjectIdentifier title="{tiff>po}"/>
+                            <ObjectStatus text="{tiff>material}" state="Information"
+                                visible="{= !!${tiff>material}}"/>
+                            <ObjectNumber number="{tiff>amount}" unit="{tiff>currency}" emphasized="true"/>
+                        </ColumnListItem>
+                    </items>
+                </Table>
+
+                <Panel headerText="System payload (mock) - edit and press Reconcile" expandable="true"
+                    expanded="true" class="sapUiMediumMarginTop" visible="{= !!${tiff>/fileName}}">
+                    <TextArea value="{tiff>/systemJson}" rows="6" width="100%" class="sapUiTinyMarginBottom"/>
+                    <MessageStrip text="{tiff>/systemError}" type="Error" showIcon="true"
+                        visible="{= !!${tiff>/systemError}}"/>
+                    <Button text="Reconcile" type="Emphasized" press="onReconcile"/>
+                </Panel>
+
+                <Table items="{tiff>/recon}" class="sapUiSmallMarginTop" inset="false"
+                    visible="{= ${tiff>/recon}.length &gt; 0}">
+                    <headerToolbar><OverflowToolbar><Title text="Reconciliation"/></OverflowToolbar></headerToolbar>
+                    <columns>
+                        <Column><Text text="Result"/></Column>
+                        <Column><Text text="PO Number"/></Column>
+                        <Column><Text text="Item"/></Column>
+                        <Column hAlign="End"><Text text="Invoice amount"/></Column>
+                        <Column hAlign="End"><Text text="System amount"/></Column>
+                    </columns>
+                    <items>
+                        <ColumnListItem>
+                            <ObjectStatus inverted="true"
+                                text="{= ${tiff>status} === 'MATCH' ? 'Match' : ${tiff>status} === 'ADD' ? 'Missing in system' : ${tiff>status} === 'UPDATE' ? 'Amount mismatch' : 'Not on invoice'}"
+                                state="{= ${tiff>status} === 'MATCH' ? 'Success' : ${tiff>status} === 'UPDATE' ? 'Warning' : 'Error'}"/>
+                            <Text text="{tiff>po}"/>
+                            <Text text="{tiff>item}"/>
+                            <Text text="{tiff>invoiceAmtText}"/>
+                            <Text text="{tiff>systemAmtText}"/>
+                        </ColumnListItem>
+                    </items>
+                </Table>
+
+                <Panel headerText="Action JSON ({tiff>/actionCount} message(s))" class="sapUiSmallMarginTop"
+                    visible="{= ${tiff>/recon}.length &gt; 0}">
+                    <Text text="{= ${tiff>/actionsJson} || 'Everything matches - no action needed.'}"
+                        renderWhitespace="true"/>
+                    <Button text="Send (mock)" press="onSend" enabled="{= ${tiff>/actionCount} &gt; 0}"
+                        class="sapUiSmallMarginTop"/>
+                    <Text text="{tiff>/sendStatus}" class="sapUiSmallMarginBegin"/>
+                </Panel>
+
+                <Panel headerText="Raw OCR text" expandable="true" expanded="false"
+                    visible="{= !!${tiff>/ocrText}}" class="sapUiMediumMarginTop">
+                    <Text text="{tiff>/ocrText}" renderWhitespace="true"/>
+                </Panel>
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

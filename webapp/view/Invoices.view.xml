@@ -1,0 +1,126 @@
+<mvc:View controllerName="tiffextraction.controller.Invoices"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    displayBlock="true">
+    <Page id="invoicesPage" title="{i18n>pageTitle}" busy="{inv>/busy}" busyIndicatorDelay="300">
+        <headerContent>
+            <SegmentedButton selectedKey="{inv>/filter}" selectionChange=".onFilterChange">
+                <items>
+                    <SegmentedButtonItem key="PENDING_REVIEW" text="{i18n>filterPending}"/>
+                    <SegmentedButtonItem key="ALL" text="{i18n>filterAll}"/>
+                </items>
+            </SegmentedButton>
+            <Button icon="sap-icon://refresh" tooltip="{i18n>refresh}" press=".onRefresh"/>
+        </headerContent>
+        <content>
+            <MessageStrip text="{inv>/error}" type="Error" showIcon="true"
+                visible="{= !!${inv>/error}}" class="sapUiSmallMargin"/>
+
+            <HBox wrap="Wrap" alignItems="Start" class="sapUiSmallMargin">
+                <!-- Invoice list (pushed from SAP) -->
+                <VBox class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+                    <layoutData>
+                        <FlexItemData growFactor="0" baseSize="19rem" maxWidth="100%"/>
+                    </layoutData>
+                    <List id="invoiceList" items="{inv>/list}" mode="SingleSelectMaster"
+                        selectionChange=".onSelect" noDataText="{i18n>noInvoices}"
+                        headerText="{i18n>invoices} ({= ${inv>/list}.length})">
+                        <ObjectListItem title="{inv>doc_id}"
+                            selected="{= ${inv>doc_id} === ${inv>/selectedId} }">
+                            <firstStatus>
+                                <ObjectStatus text="{inv>statusText}" state="{inv>statusState}"/>
+                            </firstStatus>
+                            <attributes>
+                                <ObjectAttribute text="Rechnung {inv>invoice_number}"/>
+                                <ObjectAttribute text="{inv>summary}"/>
+                            </attributes>
+                        </ObjectListItem>
+                    </List>
+                </VBox>
+
+                <!-- Selected invoice -->
+                <VBox>
+                    <layoutData>
+                        <FlexItemData growFactor="1" baseSize="40rem" minWidth="0"/>
+                    </layoutData>
+
+                    <Text text="{i18n>selectInvoice}" visible="{= !${inv>/selected}}"/>
+
+                    <VBox visible="{= !!${inv>/selected}}">
+                        <HBox alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
+                            <Title level="H2"
+                                text="{inv>/selected/doc_id} - Rechnung {inv>/selected/invoice_number}"
+                                class="sapUiSmallMarginEnd"/>
+                            <ObjectStatus text="{inv>/selected/statusText}" state="{inv>/selected/statusState}"
+                                inverted="true" class="sapUiSmallMarginEnd"/>
+                            <Text text="Total net: {inv>/selected/totalNetText}"/>
+                        </HBox>
+
+                        <HBox wrap="Wrap" alignItems="Start">
+                            <!-- Left: PNG preview of the TIFF -->
+                            <Panel headerText="{i18n>previewTitle}" class="sapUiSmallMarginEnd sapUiSmallMarginBottom">
+                                <layoutData>
+                                    <FlexItemData growFactor="1" baseSize="24rem" minWidth="0"/>
+                                </layoutData>
+                                <Toolbar>
+                                    <Button icon="sap-icon://navigation-left-arrow" tooltip="{i18n>previousPage}"
+                                        press=".onPrevPage" enabled="{= ${inv>/pageIndex} &gt; 0}"/>
+                                    <Text text="{= ${inv>/pageIndex} + 1} / {inv>/pageCount}"/>
+                                    <Button icon="sap-icon://navigation-right-arrow" tooltip="{i18n>nextPage}"
+                                        press=".onNextPage"
+                                        enabled="{= ${inv>/pageIndex} + 1 &lt; ${inv>/pageCount}}"/>
+                                </Toolbar>
+                                <Image src="{inv>/imageSrc}" alt="Invoice page" width="100%"
+                                    class="invoicePreview sapUiTinyMarginTop"/>
+                            </Panel>
+
+                            <!-- Right: comparison + editable JSON -->
+                            <VBox>
+                                <layoutData>
+                                    <FlexItemData growFactor="1" baseSize="24rem" minWidth="0"/>
+                                </layoutData>
+
+                                <Panel headerText="{i18n>comparisonTitle}" class="sapUiSmallMarginBottom">
+                                    <Table items="{inv>/selected/comparison}" inset="false"
+                                        noDataText="-">
+                                        <columns>
+                                            <Column><Text text="{i18n>colResult}"/></Column>
+                                            <Column><Text text="{i18n>colPo}"/></Column>
+                                            <Column><Text text="{i18n>colItem}"/></Column>
+                                            <Column hAlign="End"><Text text="{i18n>colInvoiceAmt}"/></Column>
+                                            <Column hAlign="End"><Text text="{i18n>colSapAmt}"/></Column>
+                                        </columns>
+                                        <items>
+                                            <ColumnListItem>
+                                                <ObjectStatus text="{inv>statusText}" state="{inv>statusState}"/>
+                                                <Text text="{inv>po}"/>
+                                                <Text text="{inv>item}"/>
+                                                <Text text="{inv>invoiceAmtText}"/>
+                                                <Text text="{inv>sapAmtText}"/>
+                                            </ColumnListItem>
+                                        </items>
+                                    </Table>
+                                </Panel>
+
+                                <Panel headerText="{i18n>actionsTitle}">
+                                    <Text text="{i18n>actionsHint}" class="sapUiTinyMarginBottom"/>
+                                    <TextArea value="{inv>/actionsText}" rows="16" width="100%"
+                                        class="invJson" editable="{inv>/editable}"
+                                        liveChange=".onJsonChange"
+                                        valueState="{= ${inv>/actionsError} ? 'Error' : 'None'}"
+                                        valueStateText="{inv>/actionsError}"/>
+                                    <Toolbar class="sapUiTinyMarginTop">
+                                        <ToolbarSpacer/>
+                                        <Button text="{i18n>reset}" press=".onReset" enabled="{inv>/editable}"/>
+                                        <Button text="{i18n>approve}" type="Accept" press=".onApprove"
+                                            enabled="{= ${inv>/editable} &amp;&amp; !${inv>/actionsError} }"/>
+                                    </Toolbar>
+                                </Panel>
+                            </VBox>
+                        </HBox>
+                    </VBox>
+                </VBox>
+            </HBox>
+        </content>
+    </Page>
+</mvc:View>
