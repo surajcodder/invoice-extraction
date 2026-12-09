@@ -18,7 +18,7 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 BASE_DIR = Path(__file__).resolve().parent
 WEBAPP_DIR = BASE_DIR.parent / "webapp"
@@ -99,10 +99,39 @@ class Line(BaseModel):
     amt: float
 
 
+class DocLine(BaseModel):
+    """A line currently on the SAP PD document (only the fields we use are typed)."""
+    model_config = ConfigDict(extra="allow")
+    po_number: str | None = None
+    po_item: str | None = None
+    amount: float | None = None
+
+
+class OpenItem(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    po_item: str | None = None
+
+
+class OpenPo(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    po_number: str
+    items: list[OpenItem] = []
+
+
+class Signals(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    ref_number: str | None = None
+    doc_lines: list[DocLine] = []
+    vendor_open_pos: list[OpenPo] = []
+
+
 class PushInvoice(BaseModel):
-    doc_id: str = Field(min_length=1, max_length=100)
+    """Either the simple form (doc_id + tiff_base64 + lines) or SAP's exc/signals form."""
+    doc_id: str | None = Field(default=None, max_length=100)
     tiff_base64: str = Field(min_length=1)
     lines: list[Line] = []
+    exc: str | None = None
+    signals: Signals | None = None
 
 
 class Action(BaseModel):
@@ -135,11 +164,39 @@ def health() -> dict:
     return {"ok": True}
 
 
+def _warnings(actions: list[dict], signals: Signals | None) -> list[str]:
+    """Flag ADD/UPDATE lines whose PO item is not among the vendor's open PO items."""
+    if not signals or not signals.vendor_open_pos:
+        return []
+    open_keys = {
+        (reconciler.norm_po(p.po_number), reconciler.norm_item(i.po_item))
+        for p in signals.vendor_open_pos for i in p.items
+    }
+    out = []
+    for action in actions:
+        if action["act"] == "DELETE_LINES":
+            continue
+        for line in action["lines"]:
+            if (line["po"], line["item"]) not in open_keys:
+                out.append(f"{line['po']}-{line['item']} is not an open PO item of this vendor")
+    return out
+
+
+# "/" is also accepted: some SAP programs post to the bare host URL.
+@app.post("/", dependencies=[Depends(require_api_key)], include_in_schema=False)
 @app.post("/api/sap/push-invoice", dependencies=[Depends(require_api_key)])
 def push_invoice(body: PushInvoice) -> dict:
-    """SAP pushes an invoice TIFF plus its current lines; we extract, reconcile and store."""
+    """SAP pushes an invoice TIFF plus its current lines; we extract, reconcile and store.
+
+    The response already contains the proposed SAP actions, so SAP can use it directly;
+    the reviewed/edited version is available later from /api/sap/pull-approved.
+    """
+    doc_id = body.doc_id or (body.signals.ref_number if body.signals else None)
+    if not doc_id:
+        raise HTTPException(422, "doc_id is required (or signals.ref_number as a fallback)")
     try:
-        tiff = base64.b64decode(body.tiff_base64.split(",")[-1], validate=True)
+        # tolerate a data-URL prefix and line breaks (some SAP base64 encoders wrap lines)
+        tiff = base64.b64decode("".join(body.tiff_base64.split(",")[-1].split()), validate=True)
     except (binascii.Error, ValueError):
         raise HTTPException(400, "tiff_base64 is not valid base64") from None
 
@@ -148,7 +205,14 @@ def push_invoice(body: PushInvoice) -> dict:
     except extractor.ExtractionError as exc:
         raise HTTPException(502, str(exc)) from exc
 
-    sap_lines = [line.model_dump() for line in body.lines]
+    if body.signals and body.signals.doc_lines:
+        # lines already on the PD document; ones without a PO reference cannot be matched
+        sap_lines = [
+            {"po": line.po_number, "item": line.po_item, "amt": line.amount or 0.0}
+            for line in body.signals.doc_lines if line.po_number and line.po_item
+        ]
+    else:
+        sap_lines = [line.model_dump() for line in body.lines]
     result = reconciler.reconcile(extracted["lines"], sap_lines)
     status = PENDING if result["actions"] else APPROVED
     ts = now()
@@ -165,17 +229,19 @@ def push_invoice(body: PushInvoice) -> dict:
                    actions=excluded.actions, pages_png_b64=excluded.pages_png_b64,
                    updated_at=excluded.updated_at""",
             (
-                body.doc_id, status, extracted["invoice_number"], extracted["total_net"],
+                doc_id, status, extracted["invoice_number"], extracted["total_net"],
                 json.dumps(extracted["lines"]), json.dumps(sap_lines),
                 json.dumps(result["comparison"]), json.dumps(result["actions"]),
                 json.dumps(extracted["pages_png_b64"]), ts, ts,
             ),
         )
     return {
-        "doc_id": body.doc_id,
+        "doc_id": doc_id,
         "status": status,
         "invoice_number": extracted["invoice_number"],
         "action_count": len(result["actions"]),
+        "actions": result["actions"],
+        "warnings": _warnings(result["actions"], body.signals),
     }
 
 
