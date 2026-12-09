@@ -46,6 +46,11 @@ DB_PATH = os.environ.get("DB_PATH", str(BASE_DIR / "invoices.db"))
 PENDING, APPROVED, SENT = "PENDING_REVIEW", "APPROVED", "SENT_TO_SAP"
 
 
+def auto_approve_enabled() -> bool:
+    """AUTO_APPROVE=true: skip human review; the POST response is the final answer."""
+    return os.environ.get("AUTO_APPROVE", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 # --------------------------------------------------------------------------- database
 def db() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH, timeout=30)
@@ -161,7 +166,7 @@ init_db()
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"ok": True}
+    return {"ok": True, "auto_approve": auto_approve_enabled()}
 
 
 def _warnings(actions: list[dict], signals: Signals | None) -> list[str]:
@@ -214,7 +219,13 @@ def push_invoice(body: PushInvoice) -> dict:
     else:
         sap_lines = [line.model_dump() for line in body.lines]
     result = reconciler.reconcile(extracted["lines"], sap_lines)
-    status = PENDING if result["actions"] else APPROVED
+    warnings = _warnings(result["actions"], body.signals)
+    if auto_approve_enabled() and not warnings:
+        # automatic mode: the actions go back in this response, so nothing is left to pull
+        status = SENT
+    else:
+        # review needed: proposed actions exist (or auto mode was held back by a warning)
+        status = PENDING if result["actions"] else APPROVED
     ts = now()
 
     with closing(db()) as conn, conn:
@@ -241,7 +252,8 @@ def push_invoice(body: PushInvoice) -> dict:
         "invoice_number": extracted["invoice_number"],
         "action_count": len(result["actions"]),
         "actions": result["actions"],
-        "warnings": _warnings(result["actions"], body.signals),
+        "warnings": warnings,
+        "auto_approved": status == SENT,
     }
 
 
